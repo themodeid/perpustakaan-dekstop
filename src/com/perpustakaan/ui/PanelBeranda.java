@@ -370,14 +370,14 @@ public class PanelBeranda extends JPanel {
                         lblTotalAnggota.setText(String.valueOf(stats.getOrDefault("totalAnggota", 0)));
 
                         BigDecimal denda = (BigDecimal) stats.getOrDefault("totalDenda", BigDecimal.ZERO);
-                        NumberFormat nf = NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
+                        NumberFormat nf = NumberFormat.getCurrencyInstance(Locale.of("id", "ID"));
                         lblTotalDenda.setText(nf.format(denda));
                     }
 
                     tableModel.setRowCount(0);
                     if (recentList != null && !recentList.isEmpty()) {
                         tableSwitchLayout.show(tableSwitchContainer, "table");
-                        NumberFormat nf = NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
+                        NumberFormat nf = NumberFormat.getCurrencyInstance(Locale.of("id", "ID"));
                         int limit = Math.min(recentList.size(), 15);
                         for (int i = 0; i < limit; i++) {
                             Peminjaman p = recentList.get(i);

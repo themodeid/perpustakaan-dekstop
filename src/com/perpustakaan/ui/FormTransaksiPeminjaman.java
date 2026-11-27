@@ -62,88 +62,138 @@ public class FormTransaksiPeminjaman extends JPanel {
         JPanel contentPanel = new JPanel(new GridLayout(1, 2, 20, 0));
         contentPanel.setOpaque(false);
 
-        // Left: Form Peminjaman
-        JPanel formCard = new JPanel(new GridBagLayout());
+        // Left: Form Peminjaman (Rata Atas, Anti-Potong, Tombol Cari Selalu Terlihat)
+        JPanel formCard = new JPanel(new BorderLayout(0, 12));
         formCard.setBackground(UIConstants.CARD_BG);
         formCard.setBorder(UIConstants.createCardBorder());
 
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(6, 6, 6, 6);
-
-        gbc.gridx = 0; gbc.gridy = 0; gbc.gridwidth = 2;
         JLabel lblFormTitle = new JLabel("Form Data Peminjaman");
         lblFormTitle.setFont(UIConstants.FONT_HEADER);
-        formCard.add(lblFormTitle, gbc);
+        lblFormTitle.setForeground(UIConstants.TEXT_PRIMARY);
+        formCard.add(lblFormTitle, BorderLayout.NORTH);
 
-        // 1. Pilih Anggota
-        gbc.gridy = 1; gbc.gridwidth = 1;
-        formCard.add(new JLabel("Pilih Personel Kemhan:"), gbc);
-        gbc.gridx = 1;
-        JPanel panelPilihAnggota = new JPanel(new BorderLayout(6, 0));
+        JPanel formBody = new JPanel();
+        formBody.setLayout(new BoxLayout(formBody, BoxLayout.Y_AXIS));
+        formBody.setOpaque(false);
+
+        // 1. Pilih Personel Kemhan
+        JLabel lblAnggota = new JLabel("1. Personel Peminjam (NIP / Nama / Satker)");
+        lblAnggota.setFont(UIConstants.FONT_BOLD);
+        lblAnggota.setForeground(UIConstants.GOLD);
+        lblAnggota.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel panelPilihAnggota = new JPanel(new BorderLayout(8, 0));
         panelPilihAnggota.setOpaque(false);
+        panelPilihAnggota.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        panelPilihAnggota.setAlignmentX(Component.LEFT_ALIGNMENT);
+
         cbAnggota = new JComboBox<>();
-        JButton btnCariAnggota = UIConstants.createStyledButton("🔍 Cari", UIConstants.PRIMARY_COLOR, Color.WHITE);
-        btnCariAnggota.setPreferredSize(new Dimension(85, 30));
+        cbAnggota.setPreferredSize(new Dimension(10, 34));
+        cbAnggota.setMinimumSize(new Dimension(10, 34));
+        JButton btnCariAnggota = UIConstants.createStyledButton("Cari Personel", UIConstants.PRIMARY_COLOR, Color.WHITE);
+        btnCariAnggota.setPreferredSize(new Dimension(125, 34));
         panelPilihAnggota.add(cbAnggota, BorderLayout.CENTER);
         panelPilihAnggota.add(btnCariAnggota, BorderLayout.EAST);
-        formCard.add(panelPilihAnggota, gbc);
 
-        // 2. Pilih Buku
-        gbc.gridx = 0; gbc.gridy = 2;
-        formCard.add(new JLabel("Pilih Buku:"), gbc);
-        gbc.gridx = 1;
-        JPanel panelPilihBuku = new JPanel(new BorderLayout(6, 0));
+        // 2. Pilih Buku + Tambah
+        JLabel lblBuku = new JLabel("2. Pilih Koleksi Buku (Maksimal 3 Buku Aktif)");
+        lblBuku.setFont(UIConstants.FONT_BOLD);
+        lblBuku.setForeground(UIConstants.GOLD);
+        lblBuku.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel panelPilihBuku = new JPanel(new BorderLayout(8, 0));
         panelPilihBuku.setOpaque(false);
+        panelPilihBuku.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        panelPilihBuku.setAlignmentX(Component.LEFT_ALIGNMENT);
+
         cbBuku = new JComboBox<>();
-        JButton btnCariBuku = UIConstants.createStyledButton("🔍 Cari", UIConstants.PRIMARY_COLOR, Color.WHITE);
-        btnCariBuku.setPreferredSize(new Dimension(85, 30));
+        cbBuku.setPreferredSize(new Dimension(10, 34));
+        cbBuku.setMinimumSize(new Dimension(10, 34));
+        JButton btnCariBuku = UIConstants.createStyledButton("Cari Buku", UIConstants.ACCENT_ORANGE, Color.WHITE);
+        btnCariBuku.setPreferredSize(new Dimension(125, 34));
         panelPilihBuku.add(cbBuku, BorderLayout.CENTER);
         panelPilihBuku.add(btnCariBuku, BorderLayout.EAST);
-        formCard.add(panelPilihBuku, gbc);
 
-        // 3. Tombol Tambah ke Keranjang
-        gbc.gridx = 1; gbc.gridy = 3;
-        JPanel panelAksiBuku = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        panelAksiBuku.setOpaque(false);
-        JButton btnTambahBuku = UIConstants.createStyledButton("+ Tambah ke Daftar Pinjam", UIConstants.PRIMARY_DARK, Color.WHITE);
-        btnTambahBuku.setPreferredSize(new Dimension(210, 32));
-        panelAksiBuku.add(btnTambahBuku);
-        formCard.add(panelAksiBuku, gbc);
+        JButton btnTambahBuku = UIConstants.createStyledButton("+ Tambahkan Buku Terpilih ke Daftar Pinjam", UIConstants.PRIMARY_DARK, Color.WHITE);
+        btnTambahBuku.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        btnTambahBuku.setPreferredSize(new Dimension(200, 36));
+        btnTambahBuku.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        // 4. Durasi Pinjam
-        gbc.gridx = 0; gbc.gridy = 4;
-        formCard.add(new JLabel("Durasi Peminjaman (Hari):"), gbc);
-        gbc.gridx = 1;
+        // 3. Durasi, Tanggal Pinjam, & Jatuh Tempo (1 Baris 3 Kolom Ringkas)
+        JPanel metaGrid = new JPanel(new GridLayout(1, 3, 12, 0));
+        metaGrid.setOpaque(false);
+        metaGrid.setMaximumSize(new Dimension(Integer.MAX_VALUE, 58));
+        metaGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel colDurasi = new JPanel(new BorderLayout(0, 4));
+        colDurasi.setOpaque(false);
+        JLabel lblDurasi = new JLabel("Durasi (Hari)");
+        lblDurasi.setFont(UIConstants.FONT_SMALL);
+        lblDurasi.setForeground(UIConstants.TEXT_MUTED);
         spDurasi = new JSpinner(new SpinnerNumberModel(7, 1, 30, 1));
+        spDurasi.setPreferredSize(new Dimension(80, 32));
         spDurasi.addChangeListener(e -> updateTanggalTempo());
-        formCard.add(spDurasi, gbc);
+        colDurasi.add(lblDurasi, BorderLayout.NORTH);
+        colDurasi.add(spDurasi, BorderLayout.CENTER);
 
-        // 5. Tanggal Pinjam
-        gbc.gridx = 0; gbc.gridy = 5;
-        formCard.add(new JLabel("Tanggal Pinjam:"), gbc);
-        gbc.gridx = 1;
+        JPanel colPinjam = new JPanel(new BorderLayout(0, 4));
+        colPinjam.setOpaque(false);
+        JLabel lblPinjamCap = new JLabel("Tanggal Pinjam");
+        lblPinjamCap.setFont(UIConstants.FONT_SMALL);
+        lblPinjamCap.setForeground(UIConstants.TEXT_MUTED);
         lblTglPinjam = new JLabel(LocalDate.now().toString());
         lblTglPinjam.setFont(UIConstants.FONT_BOLD);
-        formCard.add(lblTglPinjam, gbc);
+        lblTglPinjam.setForeground(UIConstants.TEXT_PRIMARY);
+        colPinjam.add(lblPinjamCap, BorderLayout.NORTH);
+        colPinjam.add(lblTglPinjam, BorderLayout.CENTER);
 
-        // 6. Tanggal Jatuh Tempo
-        gbc.gridx = 0; gbc.gridy = 6;
-        formCard.add(new JLabel("Tanggal Jatuh Tempo:"), gbc);
-        gbc.gridx = 1;
+        JPanel colTempo = new JPanel(new BorderLayout(0, 4));
+        colTempo.setOpaque(false);
+        JLabel lblTempoCap = new JLabel("Jatuh Tempo");
+        lblTempoCap.setFont(UIConstants.FONT_SMALL);
+        lblTempoCap.setForeground(UIConstants.TEXT_MUTED);
         lblTglTempo = new JLabel(LocalDate.now().plusDays(7).toString());
         lblTglTempo.setFont(UIConstants.FONT_BOLD);
         lblTglTempo.setForeground(UIConstants.TEXT_AMBER);
-        formCard.add(lblTglTempo, gbc);
+        colTempo.add(lblTempoCap, BorderLayout.NORTH);
+        colTempo.add(lblTglTempo, BorderLayout.CENTER);
 
-        // 7. Catatan
-        gbc.gridx = 0; gbc.gridy = 7;
-        formCard.add(new JLabel("Catatan (Opsional):"), gbc);
-        gbc.gridx = 1;
-        txtCatatan = new JTextArea(3, 15);
+        metaGrid.add(colDurasi);
+        metaGrid.add(colPinjam);
+        metaGrid.add(colTempo);
+
+        // 4. Catatan
+        JLabel lblCatatan = new JLabel("Catatan Petugas (Opsional)");
+        lblCatatan.setFont(UIConstants.FONT_BOLD);
+        lblCatatan.setForeground(UIConstants.TEXT_MUTED);
+        lblCatatan.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        txtCatatan = new JTextArea(4, 15);
+        txtCatatan.setLineWrap(true);
+        txtCatatan.setWrapStyleWord(true);
         txtCatatan.setBorder(BorderFactory.createLineBorder(UIConstants.BORDER_COLOR));
-        formCard.add(new JScrollPane(txtCatatan), gbc);
+        JScrollPane catatanScroll = new JScrollPane(txtCatatan);
+        catatanScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
+        catatanScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 100));
 
+        formBody.add(lblAnggota);
+        formBody.add(Box.createVerticalStrut(6));
+        formBody.add(panelPilihAnggota);
+        formBody.add(Box.createVerticalStrut(16));
+        formBody.add(lblBuku);
+        formBody.add(Box.createVerticalStrut(6));
+        formBody.add(panelPilihBuku);
+        formBody.add(Box.createVerticalStrut(8));
+        formBody.add(btnTambahBuku);
+        formBody.add(Box.createVerticalStrut(18));
+        formBody.add(metaGrid);
+        formBody.add(Box.createVerticalStrut(16));
+        formBody.add(lblCatatan);
+        formBody.add(Box.createVerticalStrut(6));
+        formBody.add(catatanScroll);
+        formBody.add(Box.createVerticalGlue());
+
+        formCard.add(formBody, BorderLayout.CENTER);
         contentPanel.add(formCard);
 
         // Right: Daftar Buku yang akan dipinjam (Keranjang)
@@ -166,8 +216,12 @@ public class FormTransaksiPeminjaman extends JPanel {
             public boolean isCellEditable(int r, int c) { return false; }
         };
         tblKeranjang = new JTable(tableModel);
-        tblKeranjang.setRowHeight(28);
+        tblKeranjang.setRowHeight(30);
         tblKeranjang.setFont(UIConstants.FONT_REGULAR);
+        tblKeranjang.getTableHeader().setFont(UIConstants.FONT_BOLD);
+        tblKeranjang.getTableHeader().setBackground(UIConstants.TABLE_HEADER_BG);
+        tblKeranjang.getTableHeader().setForeground(UIConstants.TEXT_PRIMARY);
+        tblKeranjang.getColumnModel().getColumn(0).setMaxWidth(70);
         cartCard.add(new JScrollPane(tblKeranjang), BorderLayout.CENTER);
 
         // Bottom Action Button

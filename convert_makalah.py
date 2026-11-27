@@ -280,7 +280,7 @@ def build_docx(md_path, docx_path):
     print(f"SUCCESS: Saved docx to {docx_path}")
 
 if __name__ == '__main__':
-    base_dir = r"c:\A_main_code\all-my-projek\perpustakaan-desktop"
+    base_dir = os.path.dirname(os.path.abspath(__file__))
     md_file = os.path.join(base_dir, "MAKALAH_SIPERPUS_DESKTOP.md")
     docx_file = os.path.join(base_dir, "MAKALAH_SIPERPUS_DESKTOP.docx")
     build_docx(md_file, docx_file)

@@ -45,7 +45,7 @@ public class PeminjamanDAO {
                      "FROM peminjaman p " +
                      "JOIN anggota a ON p.anggota_id = a.id " +
                      "JOIN users u ON p.user_id = u.id " +
-                     "WHERE p.status IN ('dipinjam', 'terlambat') " +
+                     "WHERE p.status IN ('dipinjam', 'kembali_sebagian', 'terlambat') " +
                      "ORDER BY p.tanggal_jatuh_tempo ASC LIMIT 500";
         List<Peminjaman> list = new ArrayList<>();
         try (Connection conn = DatabaseConfig.getConnection();
@@ -92,6 +92,8 @@ public class PeminjamanDAO {
                     dp.setId(rs.getInt("id"));
                     dp.setPeminjamanId(rs.getInt("peminjaman_id"));
                     dp.setBukuId(rs.getInt("buku_id"));
+                    dp.setStatusBuku(rs.getString("status_buku"));
+                    dp.setTanggalKembaliRiil(rs.getDate("tanggal_kembali_riil"));
                     dp.setDendaPerBuku(rs.getBigDecimal("denda_per_buku"));
                     dp.setJudulBuku(rs.getString("judul"));
                     dp.setPengarangBuku(rs.getString("pengarang"));
@@ -167,8 +169,10 @@ public class PeminjamanDAO {
 
     public boolean prosesPengembalian(int peminjamanId, Date tglKembali, BigDecimal denda, 
                                      String catatan, List<Integer> bukuIds) throws SQLException {
-        String sqlUpdate = "UPDATE peminjaman SET tanggal_kembali = ?, total_denda = ?, status = 'kembali', catatan = ? " +
-                           "WHERE id = ? AND status IN ('dipinjam', 'terlambat')";
+        String sqlUpdate = "UPDATE peminjaman SET tanggal_kembali = ?, total_denda = COALESCE(total_denda, 0) + ?, status = 'kembali', catatan = ? " +
+                           "WHERE id = ? AND status IN ('dipinjam', 'kembali_sebagian', 'terlambat')";
+        String sqlDetailAll = "UPDATE detail_peminjaman SET status_buku = 'kembali', tanggal_kembali_riil = ? " +
+                              "WHERE peminjaman_id = ? AND status_buku = 'dipinjam'";
 
         Connection conn = null;
         try {
@@ -185,6 +189,12 @@ public class PeminjamanDAO {
                 }
             }
 
+            try (PreparedStatement psDet = conn.prepareStatement(sqlDetailAll)) {
+                psDet.setDate(1, tglKembali);
+                psDet.setInt(2, peminjamanId);
+                psDet.executeUpdate();
+            }
+
             // Kembalikan stok untuk setiap buku
             for (Integer bukuId : bukuIds) {
                 bukuDAO.tambahStok(conn, bukuId, 1);
@@ -192,6 +202,102 @@ public class PeminjamanDAO {
 
             conn.commit();
             return true;
+        } catch (SQLException ex) {
+            if (conn != null) {
+                try {
+                    conn.rollback();
+                } catch (SQLException ignored) {}
+            }
+            throw ex;
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.setAutoCommit(true);
+                } catch (SQLException ignored) {}
+            }
+        }
+    }
+
+    /**
+     * Pengembalian Parsial Berbasis Baris (Line-Item Partial Return) secara ACID.
+     * Mengembalikan status induk terbaru ('kembali' atau 'kembali_sebagian').
+     */
+    public String prosesPengembalianParsial(int peminjamanId, List<Integer> detailIds, Date tglKembali,
+                                            BigDecimal dendaPerBuku, String catatan) throws SQLException {
+        if (detailIds == null || detailIds.isEmpty()) {
+            throw new IllegalArgumentException("Minimal 1 buku harus dipilih untuk dikembalikan.");
+        }
+
+        String sqlSelectDetail = "SELECT buku_id FROM detail_peminjaman WHERE id = ? AND peminjaman_id = ? AND status_buku = 'dipinjam' FOR UPDATE";
+        String sqlUpdateDetail = "UPDATE detail_peminjaman SET status_buku = 'kembali', tanggal_kembali_riil = ?, denda_per_buku = ? " +
+                                 "WHERE id = ? AND peminjaman_id = ? AND status_buku = 'dipinjam'";
+        String sqlCountSisa = "SELECT COUNT(*) FROM detail_peminjaman WHERE peminjaman_id = ? AND status_buku = 'dipinjam'";
+        String sqlUpdateIndukPenuh = "UPDATE peminjaman SET status = 'kembali', tanggal_kembali = ?, total_denda = COALESCE(total_denda, 0) + ?, catatan = ? WHERE id = ?";
+        String sqlUpdateIndukParsial = "UPDATE peminjaman SET status = 'kembali_sebagian', total_denda = COALESCE(total_denda, 0) + ?, catatan = ? WHERE id = ?";
+
+        Connection conn = null;
+        try {
+            conn = DatabaseConfig.getConnection();
+            conn.setAutoCommit(false);
+
+            int jumlahDikembalikan = 0;
+            for (Integer detailId : detailIds) {
+                int bukuId;
+                try (PreparedStatement psSel = conn.prepareStatement(sqlSelectDetail)) {
+                    psSel.setInt(1, detailId);
+                    psSel.setInt(2, peminjamanId);
+                    try (ResultSet rs = psSel.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new SQLException("Buku dengan detail ID " + detailId + " sudah dikembalikan sebelumnya atau tidak valid.");
+                        }
+                        bukuId = rs.getInt("buku_id");
+                    }
+                }
+
+                try (PreparedStatement psUpd = conn.prepareStatement(sqlUpdateDetail)) {
+                    psUpd.setDate(1, tglKembali);
+                    psUpd.setBigDecimal(2, dendaPerBuku);
+                    psUpd.setInt(3, detailId);
+                    psUpd.setInt(4, peminjamanId);
+                    if (psUpd.executeUpdate() == 0) {
+                        throw new SQLException("Gagal memperbarui status pengembalian buku (detail ID " + detailId + ").");
+                    }
+                }
+
+                bukuDAO.tambahStok(conn, bukuId, 1);
+                jumlahDikembalikan++;
+            }
+
+            int sisaAktif = 0;
+            try (PreparedStatement psCnt = conn.prepareStatement(sqlCountSisa)) {
+                psCnt.setInt(1, peminjamanId);
+                try (ResultSet rs = psCnt.executeQuery()) {
+                    if (rs.next()) sisaAktif = rs.getInt(1);
+                }
+            }
+
+            BigDecimal dendaBatch = dendaPerBuku.multiply(BigDecimal.valueOf(jumlahDikembalikan));
+            String statusBaru = (sisaAktif == 0) ? "kembali" : "kembali_sebagian";
+
+            if (sisaAktif == 0) {
+                try (PreparedStatement psInduk = conn.prepareStatement(sqlUpdateIndukPenuh)) {
+                    psInduk.setDate(1, tglKembali);
+                    psInduk.setBigDecimal(2, dendaBatch);
+                    psInduk.setString(3, catatan);
+                    psInduk.setInt(4, peminjamanId);
+                    psInduk.executeUpdate();
+                }
+            } else {
+                try (PreparedStatement psInduk = conn.prepareStatement(sqlUpdateIndukParsial)) {
+                    psInduk.setBigDecimal(1, dendaBatch);
+                    psInduk.setString(2, catatan);
+                    psInduk.setInt(3, peminjamanId);
+                    psInduk.executeUpdate();
+                }
+            }
+
+            conn.commit();
+            return statusBaru;
         } catch (SQLException ex) {
             if (conn != null) {
                 try {
@@ -274,6 +380,8 @@ public class PeminjamanDAO {
                     dp.setId(rs.getInt("id"));
                     dp.setPeminjamanId(rs.getInt("peminjaman_id"));
                     dp.setBukuId(rs.getInt("buku_id"));
+                    dp.setStatusBuku(rs.getString("status_buku"));
+                    dp.setTanggalKembaliRiil(rs.getDate("tanggal_kembali_riil"));
                     dp.setDendaPerBuku(rs.getBigDecimal("denda_per_buku"));
                     dp.setJudulBuku(rs.getString("judul"));
                     dp.setPengarangBuku(rs.getString("pengarang"));
@@ -288,7 +396,7 @@ public class PeminjamanDAO {
     }
 
     public BigDecimal getTotalDendaTerkumpul() throws SQLException {
-        String sql = "SELECT COALESCE(SUM(total_denda), 0) FROM peminjaman WHERE status = 'kembali'";
+        String sql = "SELECT COALESCE(SUM(total_denda), 0) FROM peminjaman WHERE status IN ('kembali', 'kembali_sebagian')";
         try (Connection conn = DatabaseConfig.getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
@@ -301,7 +409,8 @@ public class PeminjamanDAO {
         String sql = "SELECT COUNT(dp.id) " +
                      "FROM detail_peminjaman dp " +
                      "JOIN peminjaman p ON dp.peminjaman_id = p.id " +
-                     "WHERE p.anggota_id = ? AND p.status IN ('dipinjam', 'terlambat')";
+                     "WHERE p.anggota_id = ? AND p.status IN ('dipinjam', 'kembali_sebagian', 'terlambat') " +
+                     "AND dp.status_buku = 'dipinjam'";
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, anggotaId);
