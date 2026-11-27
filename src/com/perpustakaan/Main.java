@@ -31,14 +31,12 @@ public class Main {
             } catch (Exception ignored) {}
         }
 
-        // Jalankan Migrasi Database Otomatis jika koneksi tersedia
-        new Thread(() -> {
-            try {
-                com.perpustakaan.config.DatabaseMigration.runMigrations();
-            } catch (Exception ex) {
-                System.err.println("Gagal migrasi database otomatis: " + ex.getMessage());
-            }
-        }).start();
+        // Jalankan Migrasi Database Otomatis sebelum UI memuat data (sinkron agar V6 pasti aktif)
+        try {
+            com.perpustakaan.config.DatabaseMigration.runMigrations();
+        } catch (Exception ex) {
+            System.err.println("Gagal migrasi database otomatis: " + ex.getMessage());
+        }
 
         // Jalankan Halaman Utama langsung (Default: Mode Pengunjung Publik OPAC)
         SwingUtilities.invokeLater(() -> {

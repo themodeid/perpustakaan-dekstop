@@ -149,7 +149,7 @@ public class FormLaporanPengembalian extends JPanel {
             List<String[]> rows = new ArrayList<>();
             int no = 1;
             BigDecimal totalDendaSum = BigDecimal.ZERO;
-            NumberFormat nf = NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
+            NumberFormat nf = NumberFormat.getCurrencyInstance(Locale.of("id", "ID"));
 
             for (Peminjaman p : currentList) {
                 BigDecimal d = p.getTotalDenda() != null ? p.getTotalDenda() : BigDecimal.ZERO;
@@ -229,7 +229,7 @@ public class FormLaporanPengembalian extends JPanel {
             tableModel.setRowCount(0);
             int no = 1;
             BigDecimal grandTotalDenda = BigDecimal.ZERO;
-            NumberFormat nf = NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
+            NumberFormat nf = NumberFormat.getCurrencyInstance(Locale.of("id", "ID"));
 
             for (Peminjaman p : currentList) {
                 BigDecimal denda = p.getTotalDenda() != null ? p.getTotalDenda() : BigDecimal.ZERO;
@@ -259,7 +259,7 @@ public class FormLaporanPengembalian extends JPanel {
         if (p == null) return;
         String namaPetugas = p.getNamaPetugas() != null ? p.getNamaPetugas() : "Petugas Layanan Kemhan";
         BigDecimal denda = p.getTotalDenda() != null ? p.getTotalDenda() : BigDecimal.ZERO;
-        NumberFormat nf = NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
+        NumberFormat nf = NumberFormat.getCurrencyInstance(Locale.of("id", "ID"));
         String dendaStr = nf.format(denda);
 
         boolean adaDenda = denda.compareTo(BigDecimal.ZERO) > 0;

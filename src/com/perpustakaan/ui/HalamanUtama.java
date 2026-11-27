@@ -23,7 +23,6 @@ public class HalamanUtama extends JFrame {
     private PanelBeranda panelBeranda;
     private FormMasterBuku formMasterBuku;
     private FormMasterAnggota formMasterAnggota;
-    private FormMasterPetugas formMasterPetugas;
     private FormMasterRak formMasterRak;
     private FormMasterKategori formMasterKategori;
     private FormTransaksiPeminjaman formTransaksiPeminjaman;
@@ -130,7 +129,6 @@ public class HalamanUtama extends JFrame {
 
         formMasterBuku = new FormMasterBuku();
         formMasterAnggota = new FormMasterAnggota();
-        formMasterPetugas = new FormMasterPetugas();
         formMasterRak = new FormMasterRak();
         formMasterKategori = new FormMasterKategori();
         formTransaksiPeminjaman = new FormTransaksiPeminjaman();
@@ -143,7 +141,6 @@ public class HalamanUtama extends JFrame {
         contentPanel.add(panelBeranda, "beranda");
         contentPanel.add(formMasterBuku, "buku");
         contentPanel.add(formMasterAnggota, "anggota");
-        contentPanel.add(formMasterPetugas, "petugas");
         contentPanel.add(formMasterRak, "rak");
         contentPanel.add(formMasterKategori, "kategori");
         contentPanel.add(formTransaksiPeminjaman, "peminjaman");
@@ -192,9 +189,6 @@ public class HalamanUtama extends JFrame {
         addMenuItem(sidebarContent, "  2. Master Data Anggota", "anggota");
         addMenuItem(sidebarContent, "  3. Lokasi Rak Buku", "rak");
         addMenuItem(sidebarContent, "  4. Kategori Buku", "kategori");
-        if (user == null || user.isAdmin()) {
-            addMenuItem(sidebarContent, "  5. Pengguna & Petugas", "petugas");
-        }
         sidebarContent.add(Box.createVerticalStrut(10));
 
         // SEKSI 3: FORM TRANSAKSI
@@ -306,9 +300,6 @@ public class HalamanUtama extends JFrame {
                 break;
             case "anggota":
                 formMasterAnggota.loadData();
-                break;
-            case "petugas":
-                if (formMasterPetugas != null) formMasterPetugas.loadData();
                 break;
             case "rak":
                 formMasterRak.loadData();

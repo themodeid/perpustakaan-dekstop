@@ -37,19 +37,19 @@ public class DialogCetakKartuAnggota extends JDialog implements Printable {
 
         // 1. Toolbar Atas
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 10));
-        toolbar.setBackground(Color.WHITE);
-        toolbar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(203, 213, 225)));
+        toolbar.setBackground(new Color(15, 23, 42));
+        toolbar.setBorder(BorderFactory.createMatteBorder(0, 0, 2, 0, UIConstants.GOLD));
 
-        JButton btnPrint = UIConstants.createStyledButton("🖨️ Cetak / Simpan ke PDF", UIConstants.PRIMARY_COLOR, Color.WHITE);
+        JButton btnPrint = UIConstants.createStyledButton("Cetak / Simpan ke PDF", UIConstants.PRIMARY_COLOR, Color.WHITE);
         btnPrint.setFont(UIConstants.FONT_BOLD);
-        btnPrint.setPreferredSize(new Dimension(210, 36));
+        btnPrint.setPreferredSize(new Dimension(190, 36));
 
-        JButton btnTutup = UIConstants.createStyledButton("Tutup", Color.LIGHT_GRAY, Color.BLACK);
-        btnTutup.setPreferredSize(new Dimension(100, 36));
+        JButton btnTutup = UIConstants.createStyledButton("Tutup", UIConstants.BTN_NEUTRAL, Color.WHITE);
+        btnTutup.setPreferredSize(new Dimension(95, 36));
 
-        JLabel lblPetunjuk = new JLabel("💡 Simpan ke PDF via opsi printer untuk dikirim melalui WhatsApp / Email");
+        JLabel lblPetunjuk = new JLabel("Pilih 'Microsoft Print to PDF' saat mencetak untuk menyimpan PDF.");
         lblPetunjuk.setFont(new Font("Segoe UI", Font.ITALIC, 11));
-        lblPetunjuk.setForeground(new Color(100, 116, 139));
+        lblPetunjuk.setForeground(UIConstants.TEXT_MUTED);
 
         toolbar.add(btnPrint);
         toolbar.add(btnTutup);
@@ -117,12 +117,12 @@ public class DialogCetakKartuAnggota extends JDialog implements Printable {
 
         JLabel lblInstansi2 = new JLabel("PERPUSTAKAAN KEMENTERIAN PERTAHANAN RI", SwingConstants.CENTER);
         lblInstansi2.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        lblInstansi2.setForeground(UIConstants.PRIMARY_COLOR);
+        lblInstansi2.setForeground(new Color(15, 36, 74));
         lblInstansi2.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JLabel lblAlamat = new JLabel("Jl. Medan Merdeka Barat No. 13-14, Jakarta Pusat 10110 | kemhan.go.id", SwingConstants.CENTER);
         lblAlamat.setFont(new Font("Segoe UI", Font.PLAIN, 10));
-        lblAlamat.setForeground(new Color(100, 116, 139));
+        lblAlamat.setForeground(new Color(51, 65, 85));
         lblAlamat.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         kopText.add(lblInstansi1);
@@ -135,11 +135,19 @@ public class DialogCetakKartuAnggota extends JDialog implements Printable {
         headerPanel.add(kopRow);
         headerPanel.add(Box.createVerticalStrut(6));
 
-        // Garis Pembatas Emas / Navy
-        JSeparator sep = new JSeparator();
-        sep.setForeground(new Color(30, 41, 59));
-        sep.setMaximumSize(new Dimension(Integer.MAX_VALUE, 2));
-        headerPanel.add(sep);
+        // Garis Pembatas Ganda (Navy + Emas)
+        JPanel sep1 = new JPanel();
+        sep1.setBackground(new Color(15, 36, 74));
+        sep1.setPreferredSize(new Dimension(10, 2));
+        sep1.setMaximumSize(new Dimension(Integer.MAX_VALUE, 2));
+        headerPanel.add(sep1);
+        headerPanel.add(Box.createVerticalStrut(1));
+
+        JPanel sep2 = new JPanel();
+        sep2.setBackground(new Color(184, 134, 28));
+        sep2.setPreferredSize(new Dimension(10, 1));
+        sep2.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        headerPanel.add(sep2);
         headerPanel.add(Box.createVerticalStrut(4));
 
         JLabel lblJudulKartu = new JLabel("KARTU TANDA ANGGOTA PERPUSTAKAAN (KTA)", SwingConstants.CENTER);
@@ -201,7 +209,7 @@ public class DialogCetakKartuAnggota extends JDialog implements Printable {
         addBioRow(bioPanel, gbc, row++, "No. Kontak", anggota.getNoTelp() != null ? anggota.getNoTelp() : "-", false);
         addBioRow(bioPanel, gbc, row++, "Email Dinas", anggota.getEmail() != null ? anggota.getEmail() : "-", false);
 
-        SimpleDateFormat sdf = new SimpleDateFormat("dd MMMM yyyy", new Locale("id", "ID"));
+        SimpleDateFormat sdf = new SimpleDateFormat("dd MMMM yyyy", Locale.of("id", "ID"));
         addBioRow(bioPanel, gbc, row++, "Tgl Terbit", sdf.format(new Date()), false);
 
         bodyPanel.add(bioPanel, BorderLayout.CENTER);
@@ -220,17 +228,17 @@ public class DialogCetakKartuAnggota extends JDialog implements Printable {
         barcodePanel.setLayout(new BoxLayout(barcodePanel, BoxLayout.Y_AXIS));
         barcodePanel.setOpaque(false);
 
-        JLabel lblBarcodeVisual = new JLabel("||||||| | ||||| |||| |||||| || |||||||||||||", SwingConstants.LEFT);
-        lblBarcodeVisual.setFont(new Font("Monospaced", Font.BOLD, 15));
-        lblBarcodeVisual.setForeground(Color.DARK_GRAY);
+        JLabel lblBarcodeVisual = new JLabel("||||| ||| |||| ||| ||||| |||||", SwingConstants.LEFT);
+        lblBarcodeVisual.setFont(new Font("Monospaced", Font.BOLD, 14));
+        lblBarcodeVisual.setForeground(new Color(15, 23, 42));
 
         JLabel lblBarcodeKode = new JLabel("* KTA-KEMHAN-" + anggota.getNim() + " *", SwingConstants.LEFT);
         lblBarcodeKode.setFont(new Font("Monospaced", Font.BOLD, 9));
-        lblBarcodeKode.setForeground(new Color(71, 85, 105));
+        lblBarcodeKode.setForeground(new Color(30, 41, 59));
 
-        JLabel lblNotice = new JLabel("<html><i>* Tanda pengenal sah operasional sirkulasi Perpustakaan Kemhan RI.</i></html>");
+        JLabel lblNotice = new JLabel("<html><i>* Tanda pengenal sah operasional Perpustakaan Kemhan RI.</i></html>");
         lblNotice.setFont(new Font("Segoe UI", Font.PLAIN, 9));
-        lblNotice.setForeground(new Color(100, 116, 139));
+        lblNotice.setForeground(new Color(51, 65, 85));
 
         barcodePanel.add(lblBarcodeVisual);
         barcodePanel.add(lblBarcodeKode);
@@ -238,25 +246,29 @@ public class DialogCetakKartuAnggota extends JDialog implements Printable {
         barcodePanel.add(lblNotice);
         footerPanel.add(barcodePanel, BorderLayout.WEST);
 
-        // Sisi Kanan Bawah: Tanda Tangan Pejabat Pengesah
+        // Sisi Kanan Bawah: Tanda Tangan Pejabat Pengesah (Hitam Pekat Tajam)
         JPanel ttdPanel = new JPanel();
         ttdPanel.setLayout(new BoxLayout(ttdPanel, BoxLayout.Y_AXIS));
         ttdPanel.setOpaque(false);
 
         JLabel lblTtdKota = new JLabel("Jakarta, " + sdf.format(new Date()), SwingConstants.RIGHT);
         lblTtdKota.setFont(new Font("Segoe UI", Font.PLAIN, 9));
+        lblTtdKota.setForeground(new Color(15, 23, 42));
         lblTtdKota.setAlignmentX(Component.RIGHT_ALIGNMENT);
 
         JLabel lblTtdJabatan = new JLabel("Kepala Perpustakaan Kemhan RI,", SwingConstants.RIGHT);
         lblTtdJabatan.setFont(new Font("Segoe UI", Font.BOLD, 9));
+        lblTtdJabatan.setForeground(new Color(15, 23, 42));
         lblTtdJabatan.setAlignmentX(Component.RIGHT_ALIGNMENT);
 
-        JLabel lblTtdNama = new JLabel("Kolonel Inf. Dr. Suryanto, M.Si.", SwingConstants.RIGHT);
+        JLabel lblTtdNama = new JLabel("<html><u>Kolonel Inf. Dr. Suryanto, M.Si.</u></html>", SwingConstants.RIGHT);
         lblTtdNama.setFont(new Font("Segoe UI", Font.BOLD, 10));
+        lblTtdNama.setForeground(new Color(15, 23, 42));
         lblTtdNama.setAlignmentX(Component.RIGHT_ALIGNMENT);
 
         JLabel lblTtdNip = new JLabel("NIP. 19750812 200003 1 001", SwingConstants.RIGHT);
         lblTtdNip.setFont(new Font("Segoe UI", Font.PLAIN, 9));
+        lblTtdNip.setForeground(new Color(51, 65, 85));
         lblTtdNip.setAlignmentX(Component.RIGHT_ALIGNMENT);
 
         ttdPanel.add(lblTtdKota);

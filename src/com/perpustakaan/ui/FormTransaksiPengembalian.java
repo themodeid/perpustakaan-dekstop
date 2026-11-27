@@ -42,6 +42,11 @@ public class FormTransaksiPengembalian extends JPanel {
     private JTextArea txtCatatan;
     private JButton btnProsesKembali;
 
+    // Tabel Rincian Buku dengan Checkbox (Pengembalian Parsial V6)
+    private JTable tblDetailBuku;
+    private DefaultTableModel detailTableModel;
+    private List<DetailPeminjaman> currentDetailList = new ArrayList<>();
+
     private Peminjaman selectedPeminjaman;
     private BigDecimal currentDenda = BigDecimal.ZERO;
     private List<Peminjaman> daftarAktif = new ArrayList<>();
@@ -159,10 +164,55 @@ public class FormTransaksiPengembalian extends JPanel {
         addDetailRow(detailGrid, gbc, r++, "Jatuh Tempo:", lblTglTempo);
         addDetailRow(detailGrid, gbc, r++, "Tanggal Pengembalian:", lblTglKembali);
         addDetailRow(detailGrid, gbc, r++, "Status Keterlambatan:", lblStatusTelat);
-        addDetailRow(detailGrid, gbc, r++, "Total Denda:", lblTotalDenda);
+        addDetailRow(detailGrid, gbc, r++, "Denda Hari Ini:", lblTotalDenda);
         addDetailRow(detailGrid, gbc, r++, "Catatan Petugas:", new JScrollPane(txtCatatan));
 
-        rightCard.add(detailGrid, BorderLayout.CENTER);
+        // Panel Rincian Buku + Checkbox Pengembalian Parsial
+        JPanel detailBukuPanel = new JPanel(new BorderLayout(0, 6));
+        detailBukuPanel.setOpaque(false);
+        JLabel lblChecklistTitle = new JLabel("Centang Buku Fisik yang Dikembalikan (Mendukung Pengembalian Parsial):");
+        lblChecklistTitle.setFont(UIConstants.FONT_BOLD);
+        lblChecklistTitle.setForeground(UIConstants.GOLD);
+        detailBukuPanel.add(lblChecklistTitle, BorderLayout.NORTH);
+
+        String[] detailCols = {"Pilih", "Judul Buku", "Status"};
+        detailTableModel = new DefaultTableModel(detailCols, 0) {
+            @Override
+            public Class<?> getColumnClass(int col) {
+                return col == 0 ? Boolean.class : String.class;
+            }
+            @Override
+            public boolean isCellEditable(int row, int col) {
+                if (col != 0 || row < 0 || row >= currentDetailList.size()) return false;
+                return !currentDetailList.get(row).isSudahKembali();
+            }
+        };
+        tblDetailBuku = new JTable(detailTableModel);
+        tblDetailBuku.setRowHeight(28);
+        tblDetailBuku.setFont(UIConstants.FONT_REGULAR);
+        tblDetailBuku.getTableHeader().setFont(UIConstants.FONT_BOLD);
+        tblDetailBuku.getTableHeader().setBackground(UIConstants.TABLE_HEADER_BG);
+        tblDetailBuku.getTableHeader().setForeground(UIConstants.TEXT_PRIMARY);
+        tblDetailBuku.getColumnModel().getColumn(0).setMaxWidth(50);
+        tblDetailBuku.getColumnModel().getColumn(2).setPreferredWidth(120);
+        tblDetailBuku.getColumnModel().getColumn(2).setMaxWidth(150);
+
+        detailTableModel.addTableModelListener(e -> {
+            if (e.getColumn() == 0) {
+                updateKalkulasiParsial();
+            }
+        });
+
+        JScrollPane detailScroll = new JScrollPane(tblDetailBuku);
+        detailScroll.setPreferredSize(new Dimension(200, 120));
+        detailBukuPanel.add(detailScroll, BorderLayout.CENTER);
+
+        JPanel rightCenter = new JPanel(new BorderLayout(0, 10));
+        rightCenter.setOpaque(false);
+        rightCenter.add(detailGrid, BorderLayout.NORTH);
+        rightCenter.add(detailBukuPanel, BorderLayout.CENTER);
+
+        rightCard.add(rightCenter, BorderLayout.CENTER);
 
         JPanel actionBtnPanel = new JPanel(new GridLayout(2, 1, 0, 8));
         actionBtnPanel.setOpaque(false);
@@ -220,32 +270,51 @@ public class FormTransaksiPengembalian extends JPanel {
         btnProsesKembali.addActionListener(e -> {
             if (selectedPeminjaman == null) return;
 
-            int conf = JOptionPane.showConfirmDialog(this, 
-                    "Konfirmasi pengembalian untuk transaksi " + selectedPeminjaman.getKodeTransaksi() + "?\n" +
-                    "Peminjam   : " + selectedPeminjaman.getNamaAnggota() + " (" + selectedPeminjaman.getNimAnggota() + ")\n" +
-                    "Total Denda: " + lblTotalDenda.getText(), 
+            List<Integer> detailIdsDipilih = getSelectedDetailIds();
+            if (detailIdsDipilih.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Centang minimal 1 buku fisik yang dikembalikan!", "Peringatan", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            int totalBelumKembali = countBelumKembali();
+            boolean isParsial = detailIdsDipilih.size() < totalBelumKembali;
+            String modeLabel = isParsial
+                    ? "PENGEMBALIAN PARSIAL (" + detailIdsDipilih.size() + " dari " + totalBelumKembali + " buku aktif)"
+                    : "PENGEMBALIAN LUNAS (" + detailIdsDipilih.size() + " buku)";
+
+            int conf = JOptionPane.showConfirmDialog(this,
+                    "Konfirmasi " + modeLabel + " untuk transaksi " + selectedPeminjaman.getKodeTransaksi() + "?\n" +
+                    "Peminjam       : " + selectedPeminjaman.getNamaAnggota() + " (" + selectedPeminjaman.getNimAnggota() + ")\n" +
+                    "Denda Hari Ini : " + lblTotalDenda.getText() +
+                    (isParsial ? "\n\n* Sisa " + (totalBelumKembali - detailIdsDipilih.size()) + " buku tetap berstatus DIPINJAM dengan argo denda berjalan." : ""),
                     "Konfirmasi Pengembalian", JOptionPane.YES_NO_OPTION);
 
             if (conf == JOptionPane.YES_OPTION) {
                 try {
                     Date today = Date.valueOf(LocalDate.now());
                     String catatan = txtCatatan.getText().trim();
-                    Peminjaman peminjamanSalinan = selectedPeminjaman;
+                    String kodeTrx = selectedPeminjaman.getKodeTransaksi();
                     BigDecimal dendaSalinan = currentDenda;
 
-                    layananSirkulasi.prosesPengembalian(selectedPeminjaman.getId(), today, currentDenda, catatan);
+                    String statusBaru = layananSirkulasi.prosesPengembalianParsial(selectedPeminjaman, detailIdsDipilih, today, catatan);
+                    Peminjaman peminjamanTerbaru = peminjamanDAO.getByKode(kodeTrx);
+                    if (peminjamanTerbaru == null) peminjamanTerbaru = selectedPeminjaman;
+
+                    String statusInfo = "kembali".equalsIgnoreCase(statusBaru)
+                            ? "STATUS: LUNAS / SEMUA BUKU KEMBALI"
+                            : "STATUS: KEMBALI SEBAGIAN (Masih ada buku tanggungan)";
 
                     int tanyaCetak = JOptionPane.showConfirmDialog(this,
-                            "Buku berhasil dikembalikan dan stok telah dipulihkan ke rak!\n\n" +
-                            "Kode Transaksi : " + peminjamanSalinan.getKodeTransaksi() + "\n" +
-                            "Peminjam       : " + peminjamanSalinan.getNamaAnggota() + " (" + peminjamanSalinan.getNimAnggota() + ")\n" +
-                            "Total Denda    : " + NumberFormat.getCurrencyInstance(new Locale("id", "ID")).format(dendaSalinan) + "\n\n" +
-                            "Apakah Anda ingin langsung mencetak Struk Bukti Pengembalian sekarang?\n" +
-                            "(Dapat dicetak fisik atau disimpan ke PDF untuk diberikan ke personel)",
+                            "Pengembalian " + detailIdsDipilih.size() + " buku berhasil diproses dan stok rak dipulihkan!\n" +
+                            statusInfo + "\n\n" +
+                            "Kode Transaksi : " + peminjamanTerbaru.getKodeTransaksi() + "\n" +
+                            "Peminjam       : " + peminjamanTerbaru.getNamaAnggota() + " (" + peminjamanTerbaru.getNimAnggota() + ")\n" +
+                            "Denda Dibayar  : " + NumberFormat.getCurrencyInstance(Locale.of("id", "ID")).format(dendaSalinan) + "\n\n" +
+                            "Cetak Struk Bukti Pengembalian sekarang?",
                             "Pengembalian Sukses - Cetak Bukti?", JOptionPane.YES_NO_OPTION);
 
                     if (tanyaCetak == JOptionPane.YES_OPTION) {
-                        cetakBuktiPengembalian(peminjamanSalinan, today, dendaSalinan);
+                        cetakBuktiPengembalian(peminjamanTerbaru, today, dendaSalinan);
                     }
 
                     resetDetail();
@@ -287,7 +356,16 @@ public class FormTransaksiPengembalian extends JPanel {
             if (!q.isEmpty() && !kode.toLowerCase().contains(q) && !nip.toLowerCase().contains(q) && !nama.toLowerCase().contains(q)) {
                 continue;
             }
-            int jumlahBuku = p.getDetailList() != null ? p.getDetailList().size() : 0;
+            int totalBuku = p.getDetailList() != null ? p.getDetailList().size() : 0;
+            int sisaDipinjam = 0;
+            if (p.getDetailList() != null) {
+                for (DetailPeminjaman dp : p.getDetailList()) {
+                    if (!dp.isSudahKembali()) sisaDipinjam++;
+                }
+            }
+            String bukuLabel = (sisaDipinjam < totalBuku)
+                    ? sisaDipinjam + "/" + totalBuku + " aktif"
+                    : totalBuku + " buku";
             String tempoStr = p.getTanggalJatuhTempo() != null ? p.getTanggalJatuhTempo().toString() : "-";
             if (p.getTanggalJatuhTempo() != null && today.isAfter(p.getTanggalJatuhTempo().toLocalDate())) {
                 tempoStr += " (TELAT)";
@@ -299,7 +377,7 @@ public class FormTransaksiPengembalian extends JPanel {
                     nama,
                     p.getTanggalPinjam(),
                     tempoStr,
-                    jumlahBuku + " buku"
+                    bukuLabel
             });
         }
     }
@@ -313,44 +391,95 @@ public class FormTransaksiPengembalian extends JPanel {
                 return;
             }
 
-            Date today = Date.valueOf(LocalDate.now());
-            int jumlahBuku = selectedPeminjaman.getDetailList() != null ? selectedPeminjaman.getDetailList().size() : 1;
-            long telat = layananSirkulasi.hitungHariKeterlambatan(selectedPeminjaman.getTanggalJatuhTempo(), today);
-            currentDenda = layananSirkulasi.kalkulasiDenda(selectedPeminjaman.getTanggalJatuhTempo(), today, jumlahBuku);
-
             lblKode.setText(selectedPeminjaman.getKodeTransaksi());
             lblPeminjam.setText(selectedPeminjaman.getNamaAnggota() + " (" + selectedPeminjaman.getNimAnggota() + ")");
             lblTglTempo.setText(selectedPeminjaman.getTanggalJatuhTempo().toString());
-            lblTglKembali.setText(today.toString());
+            lblTglKembali.setText(LocalDate.now().toString());
+            txtCatatan.setText(selectedPeminjaman.getCatatan() != null ? selectedPeminjaman.getCatatan() : "");
 
-            if (telat > 0) {
-                lblStatusTelat.setText("TERLAMBAT " + telat + " HARI (" + jumlahBuku + " buku)");
-                lblStatusTelat.setForeground(UIConstants.TEXT_RED);
-                lblStatusTelat.setFont(UIConstants.FONT_BOLD);
-            } else {
-                lblStatusTelat.setText("Tepat Waktu (Tidak Ada Denda)");
-                lblStatusTelat.setForeground(UIConstants.TEXT_GREEN);
-                lblStatusTelat.setFont(UIConstants.FONT_BOLD);
+            // Isi tabel checklist buku (pengembalian parsial)
+            currentDetailList = selectedPeminjaman.getDetailList() != null
+                    ? new ArrayList<>(selectedPeminjaman.getDetailList())
+                    : new ArrayList<>();
+            detailTableModel.setRowCount(0);
+            for (DetailPeminjaman dp : currentDetailList) {
+                boolean sudahKembali = dp.isSudahKembali();
+                String statusStr = sudahKembali
+                        ? "KEMBALI" + (dp.getTanggalKembaliRiil() != null ? " (" + dp.getTanggalKembaliRiil() + ")" : "")
+                        : "DIPINJAM";
+                detailTableModel.addRow(new Object[]{
+                        !sudahKembali, // Default tercentang untuk buku yang masih dipinjam
+                        dp.getJudulBuku(),
+                        statusStr
+                });
             }
 
-            NumberFormat nf = NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
-            lblTotalDenda.setText(nf.format(currentDenda));
-            txtCatatan.setText(selectedPeminjaman.getCatatan() != null ? selectedPeminjaman.getCatatan() : "");
-            btnProsesKembali.setEnabled(true);
+            updateKalkulasiParsial();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Error: " + ex.getMessage());
         }
     }
 
+    private List<Integer> getSelectedDetailIds() {
+        List<Integer> ids = new ArrayList<>();
+        for (int i = 0; i < detailTableModel.getRowCount() && i < currentDetailList.size(); i++) {
+            Boolean checked = (Boolean) detailTableModel.getValueAt(i, 0);
+            if (Boolean.TRUE.equals(checked) && !currentDetailList.get(i).isSudahKembali()) {
+                ids.add(currentDetailList.get(i).getId());
+            }
+        }
+        return ids;
+    }
+
+    private int countBelumKembali() {
+        int count = 0;
+        for (DetailPeminjaman dp : currentDetailList) {
+            if (!dp.isSudahKembali()) count++;
+        }
+        return count;
+    }
+
+    private void updateKalkulasiParsial() {
+        if (selectedPeminjaman == null) return;
+        Date today = Date.valueOf(LocalDate.now());
+        int dipilih = getSelectedDetailIds().size();
+        long telat = layananSirkulasi.hitungHariKeterlambatan(selectedPeminjaman.getTanggalJatuhTempo(), today);
+        currentDenda = dipilih > 0
+                ? layananSirkulasi.kalkulasiDenda(selectedPeminjaman.getTanggalJatuhTempo(), today, dipilih)
+                : BigDecimal.ZERO;
+
+        if (dipilih == 0) {
+            lblStatusTelat.setText("Centang minimal 1 buku yang dikembalikan");
+            lblStatusTelat.setForeground(UIConstants.TEXT_AMBER);
+            lblStatusTelat.setFont(UIConstants.FONT_BOLD);
+        } else if (telat > 0) {
+            lblStatusTelat.setText("TERLAMBAT " + telat + " HARI (" + dipilih + " buku dipilih)");
+            lblStatusTelat.setForeground(UIConstants.TEXT_RED);
+            lblStatusTelat.setFont(UIConstants.FONT_BOLD);
+        } else {
+            lblStatusTelat.setText("Tepat Waktu (" + dipilih + " buku, Bebas Denda)");
+            lblStatusTelat.setForeground(UIConstants.TEXT_GREEN);
+            lblStatusTelat.setFont(UIConstants.FONT_BOLD);
+        }
+
+        NumberFormat nf = NumberFormat.getCurrencyInstance(Locale.of("id", "ID"));
+        lblTotalDenda.setText(nf.format(currentDenda));
+        btnProsesKembali.setEnabled(dipilih > 0);
+        btnProsesKembali.setText(dipilih > 0 ? "Konfirmasi Pengembalian (" + dipilih + " Buku)" : "Konfirmasi Pengembalian Buku");
+    }
+
     private void resetDetail() {
         selectedPeminjaman = null;
         currentDenda = BigDecimal.ZERO;
+        currentDetailList.clear();
+        if (detailTableModel != null) detailTableModel.setRowCount(0);
         lblKode.setText("-");
         lblPeminjam.setText("-");
         lblTglTempo.setText("-");
         lblStatusTelat.setText("-");
         lblTotalDenda.setText("Rp 0");
         txtCatatan.setText("");
+        btnProsesKembali.setText("Konfirmasi Pengembalian Buku");
         btnProsesKembali.setEnabled(false);
         tableAktif.clearSelection();
     }
@@ -364,21 +493,30 @@ public class FormTransaksiPengembalian extends JPanel {
         int[] weights = {1, 8, 4, 3};
         List<String[]> rows = new ArrayList<>();
         int no = 1;
+        int sisaBelumKembali = 0;
         if (p.getDetailList() != null && !p.getDetailList().isEmpty()) {
             for (DetailPeminjaman dp : p.getDetailList()) {
-                rows.add(new String[]{String.valueOf(no++), dp.getJudulBuku(), dp.getPengarangBuku() != null ? dp.getPengarangBuku() : "-", "Diterima Baik (Rak)"});
+                String statusItem = dp.isSudahKembali()
+                        ? "Diterima Baik" + (dp.getTanggalKembaliRiil() != null ? " (" + dp.getTanggalKembaliRiil() + ")" : "")
+                        : "MASIH DIPINJAM (Tanggungan)";
+                if (!dp.isSudahKembali()) sisaBelumKembali++;
+                rows.add(new String[]{String.valueOf(no++), dp.getJudulBuku(), dp.getPengarangBuku() != null ? dp.getPengarangBuku() : "-", statusItem});
             }
         } else {
             rows.add(new String[]{"1", "Koleksi Buku Perpustakaan Kemhan", "Kemhan RI", "Diterima Baik (Rak)"});
         }
 
-        NumberFormat nf = NumberFormat.getCurrencyInstance(new Locale("id", "ID"));
+        NumberFormat nf = NumberFormat.getCurrencyInstance(Locale.of("id", "ID"));
         String dendaStr = nf.format(denda);
+        String statusTrxStr = sisaBelumKembali > 0
+                ? "KEMBALI SEBAGIAN (Sisa " + sisaBelumKembali + " buku masih dipinjam — argo denda Rp 2.000/hari tetap berjalan)"
+                : "LUNAS / SELESAI (Seluruh buku telah kembali ke rak)";
         String subJudul = "No. Transaksi: " + p.getKodeTransaksi() + "  |  Personel: " + p.getNamaAnggota() + " (NIP/NRP: " + p.getNimAnggota() + ")";
-        String summary = "Tgl Pinjam: " + p.getTanggalPinjam() + "  |  Batas Tempo: " + p.getTanggalJatuhTempo() + "  |  Tgl Pengembalian Riil: " + tglKembali +
-                         "\nStatus Pelunasan: " + (denda.compareTo(BigDecimal.ZERO) > 0 ? "TERLAMBAT - DENDA LUNAS (" + dendaStr + ")" : "TEPAT WAKTU (BEBAS DENDA)") +
+        String summary = "Tgl Pinjam: " + p.getTanggalPinjam() + "  |  Batas Tempo: " + p.getTanggalJatuhTempo() + "  |  Tgl Pengembalian: " + tglKembali +
+                         "\nStatus Transaksi: " + statusTrxStr +
+                         "\nDenda Dibayar Hari Ini: " + (denda.compareTo(BigDecimal.ZERO) > 0 ? dendaStr + " (LUNAS)" : "Rp 0 (TEPAT WAKTU)") +
                          "\nPetugas Penerima: " + namaPetugas +
-                         "\n* Tanda terima sah pengembalian buku kedinasan dan penyelesaian sirkulasi Perpustakaan Kemhan RI.";
+                         "\n* Tanda terima sah pengembalian buku kedinasan Perpustakaan Kemhan RI.";
 
         DialogCetakLaporan dialog = new DialogCetakLaporan(
                 SwingUtilities.getWindowAncestor(this),

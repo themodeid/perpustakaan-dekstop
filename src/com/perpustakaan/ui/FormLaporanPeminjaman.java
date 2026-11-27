@@ -1,7 +1,6 @@
 package com.perpustakaan.ui;
 
 import com.perpustakaan.dao.PeminjamanDAO;
-import com.perpustakaan.model.DetailPeminjaman;
 import com.perpustakaan.model.Peminjaman;
 import com.perpustakaan.service.LayananLaporan;
 

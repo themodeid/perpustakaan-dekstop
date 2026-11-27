@@ -129,9 +129,25 @@ public class LayananSirkulasi {
 
         List<Integer> bukuIds = new ArrayList<>();
         for (DetailPeminjaman dp : details) {
-            bukuIds.add(dp.getBukuId());
+            if (!dp.isSudahKembali()) {
+                bukuIds.add(dp.getBukuId());
+            }
         }
 
         return peminjamanDAO.prosesPengembalian(peminjamanId, tglKembali, denda, catatan, bukuIds);
+    }
+
+    public String prosesPengembalianParsial(Peminjaman peminjaman, List<Integer> detailIds, Date tglKembali, String catatan) throws Exception {
+        if (peminjaman == null) {
+            throw new IllegalArgumentException("Transaksi peminjaman tidak valid.");
+        }
+        if (detailIds == null || detailIds.isEmpty()) {
+            throw new IllegalArgumentException("Centang minimal 1 buku yang dikembalikan!");
+        }
+        long hariTelat = hitungHariKeterlambatan(peminjaman.getTanggalJatuhTempo(), tglKembali);
+        BigDecimal dendaPerBuku = hariTelat > 0
+                ? TARIF_DENDA_PER_HARI.multiply(BigDecimal.valueOf(hariTelat))
+                : BigDecimal.ZERO;
+        return peminjamanDAO.prosesPengembalianParsial(peminjaman.getId(), detailIds, tglKembali, dendaPerBuku, catatan);
     }
 }
